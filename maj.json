@@ -1,0 +1,13 @@
+{
+    "ref": "devome__authenticator",
+    "versions": [
+        {
+            "version": "1.0.0",
+            "date": "2026-12-30",
+            "grr_mini": "5.0.0",
+            "grr_max": "",
+            "url": "https://github.com/JeromeDevome/GRR-module-Authentificator/releases/tag/v1.0.0",
+            "notes": "Première version : QR code d'activation, codes de secours, page de contrôle."
+        }
+    ]
+}

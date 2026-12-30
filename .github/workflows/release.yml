@@ -1,0 +1,52 @@
+name: Create module release
+
+on:
+  push:
+    branches: [main]
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check maj.json
+        shell: pwsh
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          $maj = Get-Content maj.json -Raw | ConvertFrom-Json
+          $infos = Get-Content infos.php -Raw
+          if ($infos -notmatch '\$module_version\s*=\s*"([^"]+)"') { throw "module_version introuvable dans infos.php" }
+          $versionInfos = $Matches[1]
+          $versionMaj = $maj.versions[0].version
+          if ($versionMaj -ne $versionInfos) { throw "maj.json annonce $versionMaj, infos.php déclare $versionInfos" }
+          $tag = $env:RELEASE_TAG
+          if ($tag -and ($tag.TrimStart('vV') -ne $versionInfos)) { throw "Le tag $tag ne correspond pas à la version $versionInfos" }
+
+      - name: Create module archive
+        shell: pwsh
+        run: |
+          # Le ZIP doit contenir un dossier portant la référence du module
+          $staging = Join-Path $env:TEMP "devome__authenticator"
+          Remove-Item $staging -Recurse -Force -ErrorAction SilentlyContinue
+          New-Item $staging -ItemType Directory | Out-Null
+          Copy-Item *.php $staging -Force
+          Copy-Item README.md, LICENSE $staging -Force
+          Compress-Archive -Path $staging -DestinationPath (Join-Path $PWD "devome__authenticator.zip") -Force
+
+      # Un envoi sur main vérifie seulement : il ne remplace pas les fichiers d'une version déjà publiée
+      - name: Upload archive and maj.json
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        shell: pwsh
+        run: gh release upload "$env:RELEASE_TAG" devome__authenticator.zip maj.json --clobber
